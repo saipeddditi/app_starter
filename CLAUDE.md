@@ -9,12 +9,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Setup and Running
 
 ```bash
-# Create and activate virtual environment
+# Create virtual environment and install in development mode
 uv venv
-source .venv/bin/activate   # Linux/macOS
-# .venv\Scripts\activate    # Windows
-
-# Install in development mode
+.venv\Scripts\activate
 uv pip install -e .
 
 # Start the MCP server
@@ -27,6 +24,8 @@ uv run pytest
 uv run pytest tests/test_document.py::TestBinaryDocumentToMarkdown::test_binary_document_to_markdown_with_pdf
 ```
 
+`uv.lock` is committed — run `uv lock` and commit the updated lockfile whenever dependencies change in `pyproject.toml`.
+
 ## Architecture
 
 - **`main.py`** — Entry point. Creates a `FastMCP` instance, imports tool functions from `tools/`, registers them with `mcp.tool()`, and calls `mcp.run()`.
@@ -35,15 +34,24 @@ uv run pytest tests/test_document.py::TestBinaryDocumentToMarkdown::test_binary_
 
 ## Defining MCP Tools
 
-Tools are plain Python functions registered with the `FastMCP` instance:
+Tools are plain Python functions registered with the `FastMCP` instance. Two equivalent styles:
 
 ```python
 # main.py
 from mcp.server.fastmcp import FastMCP
 from tools.math import add
+from tools.document import binary_document_to_markdown
 
 mcp = FastMCP("docs")
-mcp.tool()(add)          # register by passing the function
+
+# Style 1 — pass an existing function
+mcp.tool()(add)
+
+# Style 2 — decorator (preferred for functions defined inline)
+@mcp.tool()
+def my_inline_tool(param: str) -> str:
+    """..."""
+    return param
 
 if __name__ == "__main__":
     mcp.run()
@@ -83,8 +91,4 @@ The docstring structure should follow this order:
 3. When to use / when not to use
 4. Concrete input/output examples
 
-See `tools/math.py` for a complete minimal example, and `tools/document.py` for how to wrap a third-party library (`markitdown`) as a tool.
-
-### Key dependency
-
-`markitdown[docx,pdf]` handles binary-to-markdown conversion for `.docx` and `.pdf` files. Pass binary data as `bytes` along with a `file_type` string (`"docx"` or `"pdf"`).
+See `tools/math.py` for a complete minimal example and `tools/document.py` for wrapping a third-party library as a tool.
